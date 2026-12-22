@@ -731,7 +731,7 @@ function openDetail(id,d){
   ${st.length?`<div class="gh" style="margin-top:4px"><h3>Steps</h3><span class="cnt">${n}/${st.length}</span></div><div class="prog" style="margin-bottom:4px"><i style="width:${n/st.length*100}%"></i></div>${st.map(s=>{const k=sdl.includes(s.id);return `<div class="ck ${k?'on':''}"><button class="cc ${k?'on':''}" data-act="step" data-s="${esc(s.id)}" aria-label="Tick">${CK}</button><button class="ct" data-act="step" data-s="${esc(s.id)}"><span>${esc(s.t)}</span></button></div>`}).join('')}`:''}
   <div class="row" style="margin-top:16px"><button class="btn ${on?'g':'ok'}" style="flex:1" data-act="ddone">${on?'Undo done':'✓ Done'}</button>${on?'':`<button class="btn ${t.miss&&t.miss[d]?'g':'d'}" style="flex:1" data-act="dmiss">${t.miss&&t.miss[d]?'Undo not finished':'✕ Not finished'}</button>`}</div>${isMiss(t,d)?`<button class="btn g" style="width:100%;margin-top:8px" data-act="mpick" data-id="${esc(t.id)}" data-d="${d}">Move to another day</button>`:''}
   <button class="btn g" style="width:100%;margin-top:8px" data-act="ics1">🔔 Add to phone calendar (real reminders)</button>
-  <div class="acts"><button class="btn g" data-act="edit">Edit</button><button class="btn g" data-act="focusT" data-id="${esc(t.id)}">Focus timer</button><button class="btn g" data-act="split">Split time</button><button class="btn g" data-act="dup">Duplicate</button>${rep?'<button class="btn g" data-act="skip">Skip this day</button>':''}<button class="btn d" data-act="delete" ${rep?'':'style="grid-column:span 2"'}>${rep?'Delete all':'Delete'}</button></div>`,'detail');
+  <div class="acts"><button class="btn g" data-act="edit">Edit</button><button class="btn g" data-act="focusT" data-id="${esc(t.id)}">Focus timer</button><button class="btn g" data-act="split">Split time</button><button class="btn g" data-act="dup">Duplicate</button>${rep?'<button class="btn g" data-act="skip">Skip this day</button>':''}<button class="btn d" data-act="delete" ${rep?'':'style="grid-column:span 2"'}>${rep?'Delete all':t.item&&find(t.item)?'Remove from schedule (stays in list)':'Delete'}</button></div>`,'detail');
 }
 const subjOpts=sel=>`<option value="">No subject</option>${subjects().map(s=>`<option value="${esc(s.id)}" ${sel===s.id?'selected':''}>${esc(s.name)}</option>`).join('')}`;
 function openEditor(t,pre){
@@ -768,7 +768,8 @@ function saveEditor(){
   Object.assign(E,{title,notes:$('#f-notes').value,subj:$('#f-subj').value,date:$('#f-date').value||today(),time:$('#f-time').value||'',dur:+$('#f-dur').value||0,repeat:$('#f-rep').value,remind:+$('#f-rem').value,remind2:+$('#f-rem2').value});
   E.until=E.repeat!=='none'?$('#f-until').value:'';E.steps=E.steps.filter(s=>s.t.trim());
   if(E.repeat==='days'&&!E.days.length){toast('Choose at least one day.');return}
-  const fromI=E.fromItem;delete E.fromItem;if(fromI)E.item=fromI;const nw=!find(E.id),t=E;put(t,true);
+  const fromI=E.fromItem,mv=E._mv;delete E.fromItem;delete E._mv;if(fromI)E.item=fromI;
+  if(fromI&&mv&&find(fromI))linked(find(fromI)).forEach(o=>{if(o.id!==E.id)del(o.id,true)});const nw=!find(E.id),t=E;put(t,true);
   if(fromI&&find(fromI)){const it=clone(find(fromI));it.planned=t.date;put(it,true)}
   closeSheet();const hasR=[t.remind,t.remind2].some(r=>r>=0),msg=nw?(t.type==='exam'?'Exam added':'Added to '+dateTxt(t.date)):'Saved';
   if(hasR)toast(msg+'. Get alerts even when the app is closed?','🔔 Add to phone calendar',()=>saveIcs([find(t.id)||t],t.title),'',12000);else toast(msg);
@@ -820,7 +821,7 @@ function linked(it){const sj=it.subj&&it.subj!=='general'?it.subj:'';return task
 function openAssign(id,keep){const t=find(id);if(!t)return;const td=today(),L=linked(t);
   if(!keep)QA={id,date:L.length?addD(td,1):(t.due&&t.due>=td?t.due:td),dur:60,mode:L.length?'move':'add'};else if(!L.length)QA.mode='add';
   let ch='';for(let i=0;i<14;i++){const d=addD(td,i),n=dayTasks(d).length,ex=dayTasks(d).some(x=>x.type==='exam');ch+=`<button data-act="qday" data-d="${d}" class="${d===QA.date?'on':''}" style="min-width:74px;flex-direction:column;display:inline-flex;align-items:center;justify-content:center;min-height:58px;line-height:1.2"><span>${i===0?'Today':i===1?'Tmrw':DOW[pd(d).getDay()]} ${pd(d).getDate()}</span><small style="font-size:11px;opacity:.7">${ex?'exam':n?n+' items':'free'}</small></button>`}
-  const pl=L.length?`<div class="box" style="box-shadow:none;background:var(--s2);margin-bottom:14px;padding:10px 14px"><div class="gh"><h3 style="font-size:14px">Already planned on</h3></div>${L.map(x=>`<div class="ck"><span class="ct"><span>${esc(dateTxt(x.date))}</span><small>${x.time?fmt(toMin(x.time)):'Anytime'}${x.dur?' · '+durTxt(x.dur):''}</small></span><button class="pill" data-act="qunplan" data-id="${esc(x.id)}" style="min-height:36px;color:var(--ex)">✕ Remove</button></div>`).join('')}</div>
+  const pl=L.length?`<div class="box" style="box-shadow:none;background:var(--s2);margin-bottom:14px;padding:10px 14px"><div class="gh"><h3 style="font-size:14px">Already planned on</h3>${L.length>1?'<button class="pill" data-act="qunall" style="min-height:34px;font-size:13px;color:var(--ex)">Remove all</button>':''}</div>${L.map(x=>`<div class="ck"><span class="ct"><span>${esc(dateTxt(x.date))}</span><small>${x.time?fmt(toMin(x.time)):'Anytime'}${x.dur?' · '+durTxt(x.dur):''}</small></span><button class="pill" data-act="qunplan" data-id="${esc(x.id)}" style="min-height:36px;color:var(--ex)">✕ Remove</button></div>`).join('')}</div>
   <div class="fld"><label>What should happen?</label><div class="seg" id="qa-mode" style="display:flex"><button data-act="qmode" data-v="move" class="${QA.mode==='move'?'on':''}" style="flex:1">Move to new day</button><button data-act="qmode" data-v="add" class="${QA.mode==='add'?'on':''}" style="flex:1">Add new day too</button></div>
   <p class="note" style="margin:6px 0 0">${QA.mode==='move'?'It will be removed from '+esc(L.map(x=>dateTxt(x.date)).join(', '))+' and put on the day you choose.':'It stays on '+esc(L.map(x=>dateTxt(x.date)).join(', '))+' and is also added to the day you choose.'}</p></div>`:'';
   sheet(`<h2>Assign to a day</h2><p style="margin:-8px 0 14px;font-weight:500">${esc(t.title)}</p>${pl}
@@ -936,7 +937,7 @@ const A={
   opri:b=>{E.prio=+b.dataset.v;$$('#o-pri button').forEach(x=>x.classList.toggle('on',x===b))},
   addstep:addStep,rmstep:b=>{E.steps.splice(+b.dataset.i,1);drawSteps()},
   upstep:b=>{const i=+b.dataset.i;if(i>0){const s=E.steps;[s[i-1],s[i]]=[s[i],s[i-1]];drawSteps()}},
-  delete:()=>{const t=clone(find(openId));closeSheet();del(t.id);toast('Deleted','Undo',()=>put(t))},
+  delete:()=>{const t=clone(find(openId));closeSheet();del(t.id);toast(t.item&&find(t.item)?'Removed from schedule – still in your list':'Deleted','Undo',()=>put(t))},
   skip:()=>{const t=clone(find(openId)),d=openD;t.skip=(t.skip||[]).concat(d);put(t,true);closeSheet();toast('Skipped on '+dateTxt(d),'Undo',()=>{const x=clone(find(t.id));x.skip=(x.skip||[]).filter(s=>s!==d);put(x)})},
   dup:()=>{const t=clone(find(openId));t.id=rid();t.title+=' (copy)';t.done={};t.sd={};t.skip=[];t.created=Date.now();delete t.ex;put(t,true);openDetail(t.id,openD);render(true);toast('Copy made')},
   split:openSplit,smode:b=>{$$('#o-sm button').forEach(x=>x.classList.toggle('on',x===b));splitPrev()},dosplit:doSplit,
@@ -962,7 +963,7 @@ const A={
   isave:()=>{const t=clone(find(openId)),v=$('#i-t').value.trim();if(!v)return toast('The text is empty.');t.title=v;t.subj=$('#i-s').value;t.due=$('#i-d').value||'';delete t.ex;put(t,true);closeSheet()},
   idel:()=>{const t=clone(find(openId));closeSheet();del(t.id);toast('Deleted','Undo',()=>put(t))},
   iclear:()=>{const a=items(S.subj).filter(i=>i.ok).map(clone);a.forEach(t=>del(t.id,true));render();toast(a.length+' removed','Undo',()=>{a.forEach(t=>put(t,true));render()})},
-  isched:()=>{const t=find(openId),title=$('#i-t').value.trim()||t.title;schedItem(t,title)},
+  isched:()=>{const t=find(openId),v=$('#i-t').value.trim();if(v&&v!==t.title){const x=clone(t);x.title=v;put(x,true)}openAssign(openId)},
   isched2:b=>openAssign(b.dataset.id),
   qday:b=>{QA.date=b.dataset.d;$$('#qa-days button').forEach(x=>x.classList.toggle('on',x===b))},
   qdur:b=>{QA.dur=+b.dataset.v;$$('#qa-dur button').forEach(x=>x.classList.toggle('on',x===b))},
@@ -971,9 +972,10 @@ const A={
     const old=QA.mode==='move'?linked(t).map(clone):[];old.forEach(o=>del(o.id,true));
     put(x,true);const it=clone(t);it.planned=QA.date;put(it,true);closeSheet();render();
     toast((old.length?'Moved to ':'Assigned to ')+dateTxt(QA.date)+(tm?' at '+fmt(toMin(tm)):''),'Undo',()=>{del(x.id,true);old.forEach(o=>put(o,true));const i2=clone(find(it.id));i2.planned=old.length?old[0].date:t.planned;put(i2,true);render()},'',6000)},
+  qunall:()=>{const t=find(QA.id),L=linked(t).map(clone);L.forEach(o=>del(o.id,true));const it=clone(t);delete it.planned;put(it,true);openAssign(QA.id,true);render(true);toast('Removed from all days','Undo',()=>{L.forEach(o=>put(o,true));render()})},
   qmode:b=>{QA.mode=b.dataset.v;QA.tm=$('#qa-time').value;openAssign(QA.id,true)},
   qunplan:b=>{QA.tm=$('#qa-time').value;del(b.dataset.id,true);openAssign(QA.id,true);render(true);toast('Removed from that day')},
-  qmore:()=>{const t=find(QA.id),tm=$('#qa-time').value,dd=QA.date,du=QA.dur;schedItem(t,null);$('#f-date').value=dd;$('#f-time').value=tm;$('#f-dur').value=du;E.dur=du},
+  qmore:()=>{const t=find(QA.id),tm=$('#qa-time').value,dd=QA.date,du=QA.dur,mv=QA.mode==='move'&&linked(t).length>0;schedItem(t,null);E._mv=mv;$('#f-date').value=dd;$('#f-time').value=tm;$('#f-dur').value=du;E.dur=du},
   rstep:b=>{const r=clone(find(b.dataset.id)),d=b.dataset.d,s=b.dataset.s;r.done=r.done||{};const a=r.done[d]||[];r.done[d]=a.includes(s)?a.filter(x=>x!==s):a.concat(s);
     Object.keys(r.done).forEach(k=>{if(k<addD(today(),-60))delete r.done[k]});put(r);
     if((r.steps||[]).length&&(r.steps||[]).every(x=>r.done[d].includes(x.id)))toast(r.name+' routine complete ✓')},
@@ -1026,7 +1028,10 @@ window.addEventListener('pagehide',saveNoteNow);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNoteNow();else{fTick();checkRem()}});
 setInterval(fTick,1000);setInterval(checkRem,20000);
 let lastDay=today();setInterval(()=>{if(today()!==lastDay){if(S.sel===lastDay)S.sel=today();lastDay=today();if(!typing())render(true)}},60000);
-initStore();setTimeout(checkRem,1500);
+function dedupe(){const seen=new Set();let n=0;
+  tasks().filter(t=>(!t.repeat||t.repeat==='none')&&t.date&&!isDone(t,t.date)).sort((a,b)=>(a.created||0)-(b.created||0)).forEach(t=>{const k=(t.item||(t.title+'|'+(t.subj||'')))+'@'+t.date+'@'+(t.time||'');if(seen.has(k)){del(t.id,true);n++}else seen.add(k)});
+  if(n){render();toast(n+' duplicate'+(n>1?'s':'')+' removed from your schedule')}}
+initStore();setTimeout(checkRem,1500);setTimeout(dedupe,800);
 if(!ls.get('sc.rdef',false)){ls.set('sc.rdef',true);if(!routines().length){addRoutine('Morning',true);addRoutine('Night',true);render()}}
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
